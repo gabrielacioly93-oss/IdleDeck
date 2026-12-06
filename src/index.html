@@ -33,8 +33,10 @@ button.selected{background:#17443e;border-color:#287a6c;color:#b5ffed}
 .browserarea{position:relative;flex:1;min-height:150px;background:#0b1118;display:grid;grid-template-columns:repeat(var(--grid-columns,1),minmax(0,1fr));grid-template-rows:repeat(var(--grid-rows,1),minmax(0,1fr));gap:4px;padding:4px}
 .gamepane{display:none;min-width:0;min-height:0;overflow:hidden;flex-direction:column;background:#080f16;border:1px solid #304657;border-radius:5px}
 .gamepane.visible{display:flex}.gamepane.active{border-color:var(--cyan);box-shadow:inset 0 0 0 1px var(--cyan)}
-.panehead{height:25px;min-height:25px;display:flex;align-items:center;padding:0 7px;background:#14212b;border-bottom:1px solid #263747}
-.panetitle{border:0;background:transparent;padding:2px 4px;text-align:left;font-size:11px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.panehead{min-height:30px;display:flex;align-items:center;flex-wrap:wrap;gap:3px;padding:3px 5px;background:#14212b;border-bottom:1px solid #263747}
+.panetitle{flex:1;min-width:45px;border:0;background:transparent;padding:2px 3px;text-align:left;font-size:11px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pane-action{padding:2px 6px;min-width:25px;font-size:11px;line-height:18px}
+.pane-stats{flex-basis:100%;padding:0 4px 2px;color:#a7c7d8;font:10px/1.3 Consolas,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gameview{flex:1;min-height:0;width:100%;border:0;background:white;display:flex}
 .panecontent{flex:1;min-height:0;display:flex;overflow:hidden}
 .pane-message{margin:auto;max-width:320px;padding:18px;display:flex;flex-direction:column;align-items:center;gap:9px;text-align:center;color:var(--muted)}
@@ -55,6 +57,19 @@ button.selected{background:#17443e;border-color:#287a6c;color:#b5ffed}
 .clean-mode .gamepane{border:0;border-radius:0}
 .clean-mode .panehead{display:none}
 .clean-mode .exit-clean{display:block}
+body.native-fullscreen .top,body.native-fullscreen .tabs,body.native-fullscreen .nav,body.native-fullscreen .bottom{display:none!important}
+body.native-fullscreen .workspace{height:100vh}
+body.native-fullscreen .browserarea{padding:0;gap:0}
+body.native-fullscreen .gamepane{display:none!important;border:0;border-radius:0}
+body.native-fullscreen .gamepane.fullscreen-pane{display:flex!important}
+body.native-fullscreen .panehead{min-height:34px}
+dialog{width:min(680px,calc(100vw - 28px));max-height:85vh;overflow:auto;background:#111b25;color:var(--text);border:1px solid #345064;border-radius:12px;padding:18px;box-shadow:0 22px 80px #000b}
+dialog::backdrop{background:#03070bd9}
+.settings-title{margin:0 0 4px;font-size:18px}.settings-note{color:var(--muted);font-size:12px;margin:0 0 14px}
+.settings-section{border-top:1px solid var(--line);padding:12px 0;display:grid;gap:8px}
+.settings-section label{font-size:12px;color:#c8d7e1}.settings-section input{min-width:0;width:100%;background:#080f16;border:1px solid #304657;border-radius:6px;padding:8px}
+.settings-row{display:flex;gap:7px;align-items:center}.settings-row input{flex:1}.settings-actions{display:flex;gap:7px;justify-content:flex-end;margin-top:10px}
+.selector-list{display:flex;flex-wrap:wrap;gap:6px}.selector-chip{display:flex;align-items:center;gap:5px;border:1px solid #345064;border-radius:6px;padding:3px 6px;background:#172531;font:11px Consolas,monospace}.selector-chip button{padding:0 5px;border:0;background:transparent;color:#ffaaa0}
 </style>
 </head>
 <body>
@@ -82,6 +97,27 @@ button.selected{background:#17443e;border-color:#287a6c;color:#b5ffed}
   <section class="browserarea" id="browserarea"><button id="exitClean" class="exit-clean">Sair da tela limpa</button></section>
   <section class="bottom" id="bottom"><div class="consolehead"><strong>⌘ CONSOLE DA ABA</strong><span class="muted" id="context">Aguardando jogo</span><span class="spacer"></span><button id="clear">Limpar saída</button><button id="collapse">Ocultar</button></div><div class="code"><textarea id="script" spellcheck="false" placeholder="Cole JavaScript. Aceita async () => { ... } ou (async () => { ... })();"></textarea><div class="codebar"><span class="muted">Executa no contexto da página selecionada. Salvo por aba.</span><span class="spacer"></span><button id="save">Salvar código</button><button id="run" class="primary">▶ Executar</button></div></div><div class="output" id="output">Pronto. O código só roda quando você clicar em Executar.</div></section>
 </main>
+<dialog id="gameSettings">
+  <h2 class="settings-title">Interface e indicadores</h2>
+  <p class="settings-note">Estas preferências são salvas para a conta/aba selecionada. Clique em “Selecionar na página” e depois no elemento do jogo. Aperte Esc para cancelar a seleção.</p>
+  <section class="settings-section">
+    <label>Elementos ocultos nesta aba</label>
+    <div id="hiddenSelectorList" class="selector-list"></div>
+    <button id="pickHide">＋ Selecionar elemento para ocultar</button>
+  </section>
+  <section class="settings-section">
+    <label for="ballSelector">Seletor dos ícones/quantidades de pokébolas</label>
+    <div class="settings-row"><input id="ballSelector" placeholder=".cap-chip"><button id="pickBalls">Selecionar na página</button></div>
+    <small class="muted">O IdleDeck soma os números encontrados nos elementos selecionados. O seletor .cap-chip é sugerido pelo código de captura.</small>
+  </section>
+  <section class="settings-section">
+    <label for="xpSelector">Seletor do XP exibido durante a hunt</label>
+    <div class="settings-row"><input id="xpSelector" placeholder="Clique em Selecionar e escolha o XP na página"><button id="pickXp">Selecionar na página</button></div>
+    <small class="muted">O cronômetro e o XP ganho começam no primeiro aumento detectado no valor escolhido. Reinicie ao entrar em outra hunt para zerar o ganho.</small>
+    <button id="resetHunt">↺ Zerar contador da hunt</button>
+  </section>
+  <div class="settings-actions"><button id="closeSettings">Fechar</button><button id="saveSettings" class="primary">Salvar configurações</button></div>
+</dialog>
 <script src="renderer.js"></script>
 </body>
 </html>

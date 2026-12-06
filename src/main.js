@@ -37,6 +37,11 @@ ipcMain.handle('open:external', async (_event, url) => {
   try { const parsed = new URL(url); if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('URL não permitida'); await shell.openExternal(parsed.href); return { ok: true }; }
   catch (error) { return { ok: false, message: error.message }; }
 });
+ipcMain.handle('window:fullscreen', (event, enabled) => {
+  const window = BrowserWindow.fromWebContents(event.sender);
+  if (window && !window.isDestroyed()) window.setFullScreen(Boolean(enabled));
+  return { ok: true };
+});
 
 function createWindow() {
   mainWindow = new BrowserWindow({

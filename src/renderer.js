@@ -39,12 +39,119 @@ let layoutCount = Math.max(1, Math.min(6, Number(saved?.layoutCount) || 1));
 let layoutMode = saved?.layoutMode === 'row' ? 'row' : 'grid';
 let economyMode = saved?.economyMode === true;
 let cleanMode = saved?.cleanMode === true;
+let fullscreenTabId = null;
 const views = new Map();
 const panes = new Map();
 const paneBodies = new Map();
 const $ = id => document.getElementById(id);
 function persist() { localStorage.setItem(STORAGE, JSON.stringify({ tabs, active, layoutCount, layoutMode, economyMode, cleanMode })); }
 function current() { return tabs.find(t => t.id === active); }
+function getGameSettings(tab) {
+  if (!tab.settings || typeof tab.settings !== 'object') tab.settings = { hiddenSelectors: [], ballSelector: '.cap-chip', xpSelector: '' };
+  if (!Array.isArray(tab.settings.hiddenSelectors)) tab.settings.hiddenSelectors = [];
+  if (typeof tab.settings.ballSelector !== 'string') tab.settings.ballSelector = '.cap-chip';
+  if (typeof tab.settings.xpSelector !== 'string') tab.settings.xpSelector = '';
+  return tab.settings;
+}
+function showPaneStats(tab) {
+  const pane = panes.get(tab.id); if (!pane) return;
+  let stats = pane.querySelector('.pane-stats');
+  if (!stats) { stats = document.createElement('div'); stats.className = 'pane-stats'; pane.querySelector('.panehead').appendChild(stats); }
+  const balls = Number.isFinite(tab.stats?.balls) ? tab.stats.balls.toLocaleString('pt-BR') : '—';
+  const hunt = tab.hunt;
+  const elapsed = hunt?.startedAt ? Math.max(0, Math.floor((Date.now() - hunt.startedAt) / 1000)) : 0;
+  const clock = elapsed ? [Math.floor(elapsed / 3600), Math.floor(elapsed % 3600 / 60), elapsed % 60].map(n => String(n).padStart(2, '0')).join(':') : 'aguardando XP';
+  const gained = Math.max(0, Math.floor(hunt?.gainedXp || 0)).toLocaleString('pt-BR');
+  stats.textContent = 'Pokébolas: ' + balls + '   ·   Hunt: ' + clock + '   ·   XP: +' + gained;
+  stats.title = 'Total de pokébolas detectadas na página; o cronômetro inicia ao detectar ganho de XP.';
+}
+function applyHiddenSelectors(tab) {
+  const view = views.get(tab.id); if (!view) return;
+  const selectors = getGameSettings(tab).hiddenSelectors;
+  const code = `(()=>{let s=document.getElementById('idledeck-hidden-style');if(!s){s=document.createElement('style');s.id='idledeck-hidden-style';(document.head||document.documentElement).appendChild(s)}s.textContent=${JSON.stringify(selectors.map(x => `${x}{display:none!important}`).join('\n'))}})()`;
+  view.executeJavaScript(code).catch(error => output('Não foi possível aplicar os elementos ocultos: ' + error.message, true));
+}
+function drawHiddenSelectors() {
+  const tab = current(), list = $('hiddenSelectorList'); if (!tab || !list) return;
+  list.replaceChildren();
+  getGameSettings(tab).hiddenSelectors.forEach((selector, index) => {
+    const chip = document.createElement('span'); chip.className = 'selector-chip';
+    const text = document.createElement('span'); text.textContent = selector;
+    const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = '×'; remove.title = 'Mostrar novamente';
+    remove.onclick = () => { getGameSettings(tab).hiddenSelectors.splice(index, 1); persist(); applyHiddenSelectors(tab); drawHiddenSelectors(); };
+    chip.append(text, remove); list.appendChild(chip);
+  });
+  if (!list.childElementCount) { const empty = document.createElement('span'); empty.className = 'muted'; empty.textContent = 'Nenhum elemento oculto.'; list.appendChild(empty); }
+}
+function openGameSettings(tab = current()) {
+  if (!tab) return;
+  active = tab.id; render();
+  const settings = getGameSettings(tab);
+  $('ballSelector').value = settings.ballSelector;
+  $('xpSelector').value = settings.xpSelector;
+  drawHiddenSelectors(); $('gameSettings').showModal();
+}
+const PICK_PREFIX = 'IDLEDECK_PICK:';
+let pickerDialogWasOpen = false;
+function startElementPicker(mode) {
+  const view = views.get(active); if (!view) { output('Abra o jogo desta aba antes de selecionar um elemento.', true); return; }
+  pickerDialogWasOpen = $('gameSettings').open;
+  if (pickerDialogWasOpen) $('gameSettings').close();
+  const code = `(()=>{window.__idleDeckPickerCleanup?.();let oldCursor=document.documentElement.style.cursor;document.documentElement.style.cursor='crosshair';let previous=null;const selectorFor=el=>{if(el.id){const id='#'+CSS.escape(el.id);if(document.querySelectorAll(id).length===1)return id}const parts=[];let node=el;while(node&&node.nodeType===1&&node!==document.documentElement){let part=node.localName;if(node.id){part+='#'+CSS.escape(node.id);parts.unshift(part);break}const siblings=[...node.parentElement.children].filter(x=>x.localName===node.localName);if(siblings.length>1)part+=':nth-of-type('+(siblings.indexOf(node)+1)+')';parts.unshift(part);node=node.parentElement;const test=parts.join(' > ');try{if(document.querySelectorAll(test).length===1)break}catch{}}return parts.join(' > ')};const over=e=>{if(previous)previous.style.outline=previous.dataset.idleDeckOutline||'';previous=e.target;previous.dataset.idleDeckOutline=previous.style.outline;previous.style.outline='2px solid #4affcd'};const click=e=>{if(e.target===document.documentElement||e.target===document.body)return;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();const payload={mode:${JSON.stringify(mode)},selector:selectorFor(e.target),preview:(e.target.innerText||e.target.textContent||'').trim().slice(0,90)};cleanup();console.log(${JSON.stringify(PICK_PREFIX)}+JSON.stringify(payload))};const key=e=>{if(e.key==='Escape'){cleanup();console.log(${JSON.stringify(PICK_PREFIX)}+JSON.stringify({mode:'cancel'}))}};function cleanup(){window.removeEventListener('click',click,true);window.removeEventListener('pointerover',over,true);window.removeEventListener('keydown',key,true);if(previous)previous.style.outline=previous.dataset.idleDeckOutline||'';document.documentElement.style.cursor=oldCursor;delete window.__idleDeckPickerCleanup}window.__idleDeckPickerCleanup=cleanup;window.addEventListener('click',click,true);window.addEventListener('pointerover',over,true);window.addEventListener('keydown',key,true)})()`;
+  view.executeJavaScript(code).then(() => output('Seleção ativa: clique no elemento do jogo. Esc cancela.')).catch(error => output('Não foi possível iniciar a seleção: ' + error.message, true));
+}
+function handlePickedElement(message) {
+  if (!message.startsWith(PICK_PREFIX)) return false;
+  let picked; try { picked = JSON.parse(message.slice(PICK_PREFIX.length)); } catch { return true; }
+  if (picked.mode === 'cancel') { output('Seleção cancelada.'); if (pickerDialogWasOpen) $('gameSettings').showModal(); pickerDialogWasOpen = false; return true; }
+  const tab = current(); if (!tab) return true;
+  const settings = getGameSettings(tab);
+  if (picked.mode === 'hide') {
+    if (!settings.hiddenSelectors.includes(picked.selector)) settings.hiddenSelectors.push(picked.selector);
+    applyHiddenSelectors(tab); drawHiddenSelectors(); output('Elemento ocultado: ' + picked.selector);
+  } else if (picked.mode === 'balls') {
+    settings.ballSelector = picked.selector; $('ballSelector').value = picked.selector; output('Seletor das pokébolas definido: ' + picked.selector);
+  } else if (picked.mode === 'xp') {
+    settings.xpSelector = picked.selector; $('xpSelector').value = picked.selector; output('Seletor de XP definido: ' + picked.selector);
+  }
+  persist();
+  if (pickerDialogWasOpen) { drawHiddenSelectors(); $('gameSettings').showModal(); }
+  pickerDialogWasOpen = false;
+  return true;
+}
+function parseDisplayedNumber(text) {
+  const match = String(text || '').match(/\d[\d.,]*/);
+  if (!match) return null;
+  let value = match[0];
+  if (value.includes('.') && value.includes(',')) value = value.lastIndexOf('.') > value.lastIndexOf(',') ? value.replace(/,/g, '') : value.replace(/\./g, '').replace(',', '.');
+  else if (value.includes(',') && /,\d{3}$/.test(value)) value = value.replace(',', '');
+  else if (value.includes('.') && /\.\d{3}$/.test(value)) value = value.replace('.', '');
+  else value = value.replace(',', '.');
+  const number = Number.parseFloat(value); return Number.isFinite(number) ? number : null;
+}
+const statsInProgress = new Set();
+async function updateTabStats(tab) {
+  const view = views.get(tab.id); if (!view || statsInProgress.has(tab.id)) return;
+  const settings = getGameSettings(tab);
+  const query = `(()=>{const countOf=e=>{for(const k of ['data-count','data-amount','data-quantity','data-total','aria-valuenow']){const n=Number(e.getAttribute(k));if(Number.isFinite(n)&&e.getAttribute(k))return n}const m=(e.innerText||e.textContent||'').match(/\\d[\\d.,]*/);if(!m)return null;let s=m[0];if(s.includes('.')&&s.includes(','))s=s.lastIndexOf('.')>s.lastIndexOf(',')?s.replace(/,/g,''):s.replace(/\\./g,'').replace(',','.');else if(s.includes(',')&&/,\\d{3}$/.test(s))s=s.replace(',','');else if(s.includes('.')&&/\\.\\d{3}$/.test(s))s=s.replace('.','');else s=s.replace(',','.');const n=Number.parseFloat(s);return Number.isFinite(n)?n:null};let balls=null;try{const nodes=[...document.querySelectorAll(${JSON.stringify(settings.ballSelector)})];if(nodes.length)balls=nodes.reduce((sum,e)=>sum+(countOf(e)||0),0)}catch{}let xp=null;try{if(${JSON.stringify(settings.xpSelector)}){const e=document.querySelector(${JSON.stringify(settings.xpSelector)});if(e)xp=countOf(e)}}catch{}return{balls,xp}})()`;
+  statsInProgress.add(tab.id);
+  try {
+    const result = await view.executeJavaScript(query);
+    if (!views.has(tab.id)) return;
+    if (!tab.stats) tab.stats = {};
+    tab.stats.balls = result?.balls;
+    if (Number.isFinite(result?.xp)) {
+      if (!tab.hunt) tab.hunt = { startedAt: null, lastXp: null, gainedXp: 0 };
+      if (Number.isFinite(tab.hunt.lastXp)) {
+        const delta = result.xp - tab.hunt.lastXp;
+        if (delta > 0) { if (!tab.hunt.startedAt) tab.hunt.startedAt = Date.now(); tab.hunt.gainedXp = (tab.hunt.gainedXp || 0) + delta; persist(); }
+      }
+      tab.hunt.lastXp = result.xp;
+    }
+    showPaneStats(tab);
+  } catch { /* página carregando ou seletor inválido */ }
+  finally { statsInProgress.delete(tab.id); }
+}
 function output(message, error = false) {
   const line = document.createElement('div');
   if (error) line.className = 'error';
@@ -62,10 +169,16 @@ function makePane(tab) {
   title.title = 'Ativar esta aba para controles e console';
   title.textContent = tab.name;
   title.onclick = () => { active = tab.id; render(); };
+  const settingsButton = document.createElement('button'); settingsButton.className = 'pane-action'; settingsButton.type = 'button'; settingsButton.textContent = '⚙'; settingsButton.title = 'Configurar interface e indicadores';
+  settingsButton.onclick = () => openGameSettings(tab);
+  const fullButton = document.createElement('button'); fullButton.className = 'pane-action fullscreen-btn'; fullButton.type = 'button'; fullButton.textContent = '⛶'; fullButton.title = 'Abrir esta aba em tela cheia';
+  fullButton.onclick = () => fullscreenTabId === tab.id ? exitFullscreen() : enterFullscreen(tab.id);
+  const stats = document.createElement('div'); stats.className = 'pane-stats';
   const body = document.createElement('div');
   body.className = 'panecontent';
-  header.appendChild(title); pane.append(header, body); $('browserarea').appendChild(pane);
+  header.append(title, settingsButton, fullButton, stats); pane.append(header, body); $('browserarea').appendChild(pane);
   panes.set(tab.id, pane); paneBodies.set(tab.id, body);
+  showPaneStats(tab);
   return pane;
 }
 function showPaneMessage(tab, heading, message, buttonLabel = '', action = null) {
@@ -88,13 +201,16 @@ function makeView(tab) {
   const view = document.createElement('webview');
   view.className = 'gameview'; view.setAttribute('partition', tab.partition || ('persist:idledeck-' + tab.id));
   view.setAttribute('allowpopups', '');
-  view.addEventListener('dom-ready', () => { try { view.setZoomFactor(tab.zoom || 1); } catch (error) { output('Não foi possível aplicar o zoom: ' + error.message, true); } });
+  view.addEventListener('dom-ready', () => {
+    try { view.setZoomFactor(tab.zoom || 1); } catch (error) { output('Não foi possível aplicar o zoom: ' + error.message, true); }
+    applyHiddenSelectors(tab); updateTabStats(tab);
+  });
   view.addEventListener('focus', () => { if (active !== tab.id) { active = tab.id; render(); } });
   view.src = tab.url;
   view.addEventListener('page-title-updated', e => { tab.name = e.title || tab.name; title.textContent = tab.name; persist(); drawTabs(); });
   view.addEventListener('did-navigate', e => { tab.url = e.url; persist(); if (active === tab.id) setAddressValue(e.url); if (/accounts[.]google[.]com/i.test(e.url)) output('O Google bloqueia o login dentro de navegador integrado. Use Navegador comum e continue o login no Chrome/Edge.', true); });
   view.addEventListener('did-navigate-in-page', e => { tab.url = e.url; persist(); if (active === tab.id) setAddressValue(e.url); });
-  view.addEventListener('console-message', e => { if (active === tab.id) output('[página] ' + e.message, e.level >= 2); });
+  view.addEventListener('console-message', e => { if (handlePickedElement(e.message)) return; if (active === tab.id) output('[página] ' + e.message, e.level >= 2); });
   view.addEventListener('did-fail-load', e => { if (active === tab.id && e.errorCode !== -3) output('Falha ao carregar: ' + e.errorDescription, true); });
   body.replaceChildren(view);
   views.set(tab.id, view); return view;
@@ -135,8 +251,12 @@ function render() {
     }
   }
   for (const [id, pane] of panes) {
-    pane.classList.toggle('visible', visibleIds.has(id));
+    const isFullscreenPane = id === fullscreenTabId;
+    pane.classList.toggle('visible', fullscreenTabId ? isFullscreenPane : visibleIds.has(id));
+    pane.classList.toggle('fullscreen-pane', isFullscreenPane);
     pane.classList.toggle('active', id === active);
+    const fullButton = pane.querySelector('.fullscreen-btn');
+    if (fullButton) { fullButton.textContent = isFullscreenPane ? '↙' : '⛶'; fullButton.title = isFullscreenPane ? 'Sair da tela cheia (Esc)' : 'Abrir esta aba em tela cheia'; }
   }
   const columns = layoutMode === 'row' ? Math.max(1, visible.length) : visible.length <= 2 ? Math.max(1, visible.length) : visible.length <= 4 ? 2 : 3;
   $('browserarea').style.setProperty('--grid-columns', String(columns));
@@ -151,13 +271,23 @@ function render() {
   $('economyMode').setAttribute('aria-pressed', String(economyMode));
   $('cleanToggle').textContent = cleanMode ? '▣ Sair tela limpa' : '▣ Tela limpa';
   document.body.classList.toggle('clean-mode', cleanMode);
+  document.body.classList.toggle('native-fullscreen', fullscreenTabId !== null);
   $('exitClean').classList.toggle('hide', !cleanMode);
   $('zoomLabel').textContent = Math.round((tab?.zoom || 1) * 100) + '%';
   $('zoomOut').disabled = !views.has(active); $('zoomIn').disabled = !views.has(active); $('zoomReset').disabled = !views.has(active);
   persist();
 }
+function enterFullscreen(id) {
+  if (!views.has(id)) { output('Abra um jogo nesta aba antes de colocá-lo em tela cheia.', true); return; }
+  fullscreenTabId = id; active = id; render(); window.idledeck.setFullscreen(true);
+}
+function exitFullscreen() {
+  if (fullscreenTabId === null) return;
+  fullscreenTabId = null; render(); window.idledeck.setFullscreen(false);
+}
 function newTab() { const id = crypto.randomUUID(); const tab = { id, name: 'Nova aba', url: '', code: '', partition: 'persist:idledeck-' + id }; tabs.push(tab); active = tab.id; render(); }
 function closeTab(id) {
+  if (fullscreenTabId === id) { fullscreenTabId = null; window.idledeck.setFullscreen(false); }
   if (tabs.length === 1) { tabs = [{ id: crypto.randomUUID(), name: 'Nova aba', url: '', code: '' }]; active = tabs[0].id; }
   else { tabs = tabs.filter(t => t.id !== id); if (active === id) active = tabs[Math.max(0, tabs.length - 1)].id; }
   render();
@@ -186,6 +316,24 @@ $('economyMode').onclick = () => {
 };
 $('cleanToggle').onclick = () => { cleanMode = !cleanMode; render(); };
 $('exitClean').onclick = () => { cleanMode = false; render(); };
+window.addEventListener('keydown', e => { if (e.key === 'Escape' && fullscreenTabId !== null) exitFullscreen(); });
+$('pickHide').onclick = () => startElementPicker('hide');
+$('pickBalls').onclick = () => startElementPicker('balls');
+$('pickXp').onclick = () => startElementPicker('xp');
+$('closeSettings').onclick = () => $('gameSettings').close();
+$('resetHunt').onclick = () => {
+  const tab = current(); if (!tab) return;
+  tab.hunt = { startedAt: null, lastXp: tab.hunt?.lastXp ?? null, gainedXp: 0 };
+  persist(); showPaneStats(tab); output('Contador de hunt zerado para ' + tab.name + '.');
+};
+$('saveSettings').onclick = () => {
+  const tab = current(); if (!tab) return;
+  const settings = getGameSettings(tab);
+  settings.ballSelector = $('ballSelector').value.trim() || '.cap-chip';
+  settings.xpSelector = $('xpSelector').value.trim();
+  persist(); applyHiddenSelectors(tab); updateTabStats(tab); $('gameSettings').close();
+  output('Configurações salvas para ' + tab.name + '.');
+};
 function changeZoom(delta) {
   const tab = current(), view = views.get(active);
   if (!tab || !view) return;
@@ -307,6 +455,7 @@ $('run').onclick = async () => {
 $('clear').onclick = () => $('output').replaceChildren();
 $('collapse').onclick = () => { $('bottom').classList.toggle('closed'); $('collapse').textContent = $('bottom').classList.contains('closed') ? 'Mostrar' : 'Ocultar'; };
 $('toggleConsole').onclick = () => $('bottom').classList.toggle('closed');
+setInterval(() => { for (const tab of tabs) updateTabStats(tab); }, 3000);
 render();
 
 

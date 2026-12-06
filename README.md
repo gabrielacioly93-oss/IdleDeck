@@ -6,6 +6,8 @@ App desktop com navegador Chromium integrado, abas e console JavaScript independ
 
 Escolha de 1 a 6 abas e organize em grade (2×2 ou 3×2) ou em uma linha. A aba ativa aparece junto das próximas. O modo tela limpa oculta as barras do IdleDeck. O modo Economia descarrega páginas fora da grade para reduzir o uso de recursos; jogos que dependem de temporizadores locais podem pausar enquanto estiverem descarregados. Os controles de zoom alteram a escala da página do jogo. O indicador superior soma a memória dos processos do IdleDeck e mostra a CPU normalizada pelo número de núcleos do computador.
 
+Cada painel tem controles para tela cheia e **Interface e indicadores**. Use o seletor visual para ocultar elementos do jogo nessa conta. O indicador de pokébolas soma os números dos elementos `.cap-chip` por padrão; é possível escolher outro seletor. Para XP/hunt, selecione o elemento que mostra o XP. O relógio começa no primeiro ganho de XP detectado e pode ser zerado nas configurações do painel.
+
 ## Instalador
 
 Baixe a versão mais recente em [GitHub Releases](https://github.com/gabrielacioly93-oss/IdleDeck/releases/latest).
@@ -20,7 +22,7 @@ Google bloqueia autenticação iniciada dentro de navegadores integrados. Para u
 
 ## Atualizações automáticas
 
-O app consulta os GitHub Releases de `gabrielacioly93-oss/IdleDeck`. O botão mostra a verificação, o download, erros ou a opção de instalar. Ao encontrar uma nova versão, baixa o pacote em segundo plano e reinicia o app para aplicar; não é preciso baixar e abrir o instalador manualmente.
+O app consulta os GitHub Releases de `gabrielacioly93-oss/IdleDeck`. Ao encontrar uma nova versão, baixa o pacote em segundo plano e reinicia o app para aplicar; não é preciso baixar e abrir o instalador manualmente.
 
 Para publicar uma versão: mantenha este projeto no repositório indicado, atualize `version` em `package.json`, crie uma tag `v<versão>` e envie a tag. O workflow `.github/workflows/release.yml` cria o instalador e publica os arquivos de atualização. O app só encontrará updates depois que o repositório e pelo menos um release existirem.
 
