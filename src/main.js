@@ -1,0 +1,49 @@
+const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const path = require('node:path');
+const { autoUpdater } = require('electron-updater');
+const packageInfo = require('../package.json');
+const publish = packageInfo.build?.publish;
+const updatesConfigured = publish?.provider === 'github' && publish.owner && publish.repo;
+let mainWindow;
+
+autoUpdater.autoDownload = true;
+autoUpdater.autoInstallOnAppQuit = true;
+function sendUpdateStatus(status, details = {}) {
+  for (const window of BrowserWindow.getAllWindows()) {
+    if (!window.isDestroyed()) window.webContents.send('updates:status', { status, ...details });
+  }
+}
+autoUpdater.on('checking-for-update', () => sendUpdateStatus('checking'));
+autoUpdater.on('update-available', info => sendUpdateStatus('available', { version: info.version }));
+autoUpdater.on('update-not-available', info => sendUpdateStatus('current', { version: info.version }));
+autoUpdater.on('download-progress', progress => sendUpdateStatus('downloading', { percent: Math.round(progress.percent) }));
+autoUpdater.on('update-downloaded', info => sendUpdateStatus('downloaded', { version: info.version }));
+autoUpdater.on('error', error => sendUpdateStatus('error', { message: error?.message || String(error) }));
+
+ipcMain.handle('updates:check', async () => {
+  if (!updatesConfigured) return { status: 'unconfigured' };
+  try { await autoUpdater.checkForUpdates(); return { status: 'checking' }; }
+  catch (error) { sendUpdateStatus('error', { message: error.message }); return { status: 'error', message: error.message }; }
+});
+ipcMain.handle('updates:install', () => { autoUpdater.quitAndInstall(); return { status: 'installing' }; });
+ipcMain.handle('open:external', async (_event, url) => {
+  try { const parsed = new URL(url); if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('URL não permitida'); await shell.openExternal(parsed.href); return { ok: true }; }
+  catch (error) { return { ok: false, message: error.message }; }
+});
+
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1480, height: 930, minWidth: 920, minHeight: 650,
+    backgroundColor: '#0c121a', title: 'IdleDeck',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true, nodeIntegration: false, webviewTag: true
+    }
+  });
+  mainWindow.loadFile(path.join(__dirname, 'index.html'));
+}
+app.whenReady().then(() => {
+  createWindow();
+  app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
+});
+app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

@@ -1,0 +1,7 @@
+const { contextBridge, ipcRenderer } = require('electron');
+contextBridge.exposeInMainWorld('idledeck', {
+  checkUpdates: () => ipcRenderer.invoke('updates:check'),
+  installUpdate: () => ipcRenderer.invoke('updates:install'),
+  openExternal: url => ipcRenderer.invoke('open:external', url),
+  onUpdateStatus: callback => ipcRenderer.on('updates:status', (_event, data) => callback(data))
+});
