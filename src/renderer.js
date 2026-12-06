@@ -240,7 +240,7 @@ async function checkUpdates() {
   if (result.status === 'unconfigured') {
     clearTimeout(updateTimeout); $('checkUpdates').disabled = false;
     setUpdateButton('Sem configuração', 'O repositório de atualizações não está configurado');
-    output('Atualizações não configuradas para este app.', true); resetUpdateButton();
+    output('A verificação de atualizações funciona na versão instalada do IdleDeck.', true); resetUpdateButton();
   } else if (result.status === 'error') {
     clearTimeout(updateTimeout); $('checkUpdates').disabled = false;
     setUpdateButton('Falha ao verificar', result.message || 'Falha na verificação');
@@ -259,9 +259,9 @@ window.idledeck.onUpdateStatus(data => {
     setUpdateButton('Baixando ' + data.percent + '%', 'Download da atualização');
   }
   else if (data.status === 'downloaded') {
-    clearTimeout(updateTimeout); updateReady = true; $('checkUpdates').disabled = false;
-    setUpdateButton('Instalar ' + data.version, 'Clique para reiniciar e aplicar a atualização');
-    output('Versão ' + data.version + ' pronta. Clique em Instalar atualização.');
+    clearTimeout(updateTimeout); updateReady = false; $('checkUpdates').disabled = true;
+    setUpdateButton('Aplicando ' + data.version + '…', 'O IdleDeck vai reiniciar automaticamente para concluir a atualização');
+    output('Download concluído. O IdleDeck vai reiniciar e aplicar a versão ' + data.version + ' automaticamente.');
   } else if (data.status === 'current') {
     clearTimeout(updateTimeout); updateReady = false; $('checkUpdates').disabled = false;
     setUpdateButton('Atualizado ' + data.version, 'Você já está na versão mais recente');

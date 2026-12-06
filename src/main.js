@@ -2,9 +2,6 @@ const { app, BrowserWindow, ipcMain, shell } = require('electron');
 const path = require('node:path');
 const os = require('node:os');
 const { autoUpdater } = require('electron-updater');
-const packageInfo = require('../package.json');
-const publish = packageInfo.build?.publish;
-const updatesConfigured = publish?.provider === 'github' && publish.owner && publish.repo;
 let mainWindow;
 let metricsTimer;
 
@@ -19,11 +16,14 @@ autoUpdater.on('checking-for-update', () => sendUpdateStatus('checking'));
 autoUpdater.on('update-available', info => sendUpdateStatus('available', { version: info.version }));
 autoUpdater.on('update-not-available', info => sendUpdateStatus('current', { version: info.version }));
 autoUpdater.on('download-progress', progress => sendUpdateStatus('downloading', { percent: Math.round(progress.percent) }));
-autoUpdater.on('update-downloaded', info => sendUpdateStatus('downloaded', { version: info.version }));
+autoUpdater.on('update-downloaded', info => {
+  sendUpdateStatus('downloaded', { version: info.version });
+  setTimeout(() => autoUpdater.quitAndInstall(false, true), 2500);
+});
 autoUpdater.on('error', error => sendUpdateStatus('error', { message: error?.message || String(error) }));
 
 ipcMain.handle('updates:check', async () => {
-  if (!updatesConfigured) return { status: 'unconfigured' };
+  if (!app.isPackaged) return { status: 'unconfigured' };
   try {
     await autoUpdater.checkForUpdates();
     return { status: 'checking' };
