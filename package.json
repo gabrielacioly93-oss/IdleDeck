@@ -1,6 +1,6 @@
 {
   "name": "idledeck-desktop",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Navegador desktop com scripts por jogo idle",
   "main": "src/main.js",
   "author": "IdleDeck",

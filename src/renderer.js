@@ -121,15 +121,29 @@ window.idledeck.onUpdateStatus(data => {
 $('back').onclick = () => views.get(active)?.goBack(); $('forward').onclick = () => views.get(active)?.goForward(); $('reload').onclick = () => views.get(active)?.reload();
 $('script').addEventListener('input', () => { const tab = current(); if (tab) { tab.code = $('script').value; persist(); } });
 $('save').onclick = () => { const tab = current(); if (tab) { tab.code = $('script').value; persist(); output('Código salvo para esta aba.'); } };
+function normaliseScript(code) {
+  const source = code.trim();
+  // Aceita a função async sem parênteses de abertura, mas com o fechamento de IIFE: async () => { ... })();
+  if (/^async\s*\(\s*\)\s*=>\s*\{/.test(source) && /\}\s*\)\s*\(\s*\)\s*;?$/.test(source)) {
+    return source.replace(/\}\s*\)\s*\(\s*\)\s*;?$/, '}');
+  }
+  return source;
+}
 $('run').onclick = async () => {
   const view = views.get(active), code = $('script').value;
   if (!view) { output('Abra um jogo antes de executar código.', true); return; }
   if (!code.trim()) { output('Cole um código JavaScript primeiro.', true); return; }
   try {
-    const task = `(async()=>{const src=${JSON.stringify(code)};let value;try{value=(0,eval)('('+src+')')}catch(e){const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;return await new AsyncFunction(src)()}if(typeof value==='function')return await value();return await value})()`;
+    const source = normaliseScript(code);
+    const task = `(async()=>{const src=${JSON.stringify(source)};let value;try{value=(0,eval)('('+src+')')}catch(e){const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;return await new AsyncFunction(src)()}if(typeof value==='function')return await value();return await value})()`;
     const result = await view.executeJavaScript(task);
     output(result === undefined ? 'Executado.' : (typeof result === 'string' ? result : JSON.stringify(result)));
-  } catch (error) { output(error?.message || String(error), true); }
+  } catch (error) {
+    const message = error?.message || String(error);
+    output(/SyntaxError|Unexpected token|Invalid or unexpected token/i.test(message)
+      ? 'Erro de sintaxe no código: ' + message
+      : 'Falha ao executar código: ' + message, true);
+  }
 };
 $('clear').onclick = () => $('output').replaceChildren();
 $('collapse').onclick = () => { $('bottom').classList.toggle('closed'); $('collapse').textContent = $('bottom').classList.contains('closed') ? 'Mostrar' : 'Ocultar'; };
