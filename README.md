@@ -4,7 +4,7 @@ App desktop com navegador Chromium integrado, abas e console JavaScript independ
 
 ## Abas, zoom e desempenho
 
-Escolha uma visão com 1, 2, 3 ou 4 abas; ao ativar uma aba, ela aparece junto das próximas na grade. Os controles de zoom alteram a escala da página do jogo. O indicador superior soma a memória dos processos do IdleDeck e mostra a CPU normalizada pelo número de núcleos do computador.
+Escolha de 1 a 6 abas e organize em grade (2×2 ou 3×2) ou em uma linha. A aba ativa aparece junto das próximas. O modo tela limpa oculta as barras do IdleDeck. O modo Economia descarrega páginas fora da grade para reduzir o uso de recursos; jogos que dependem de temporizadores locais podem pausar enquanto estiverem descarregados. Os controles de zoom alteram a escala da página do jogo. O indicador superior soma a memória dos processos do IdleDeck e mostra a CPU normalizada pelo número de núcleos do computador.
 
 ## Instalador
 

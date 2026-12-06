@@ -35,11 +35,15 @@ tabs.forEach((tab, index) => {
   if (!Number.isFinite(Number(tab.zoom))) tab.zoom = 1;
 });
 let active = saved?.active || tabs[0].id;
-let layoutCount = Math.max(1, Math.min(4, Number(saved?.layoutCount) || 1));
+let layoutCount = Math.max(1, Math.min(6, Number(saved?.layoutCount) || 1));
+let layoutMode = saved?.layoutMode === 'row' ? 'row' : 'grid';
+let economyMode = saved?.economyMode === true;
+let cleanMode = saved?.cleanMode === true;
 const views = new Map();
 const panes = new Map();
+const paneBodies = new Map();
 const $ = id => document.getElementById(id);
-function persist() { localStorage.setItem(STORAGE, JSON.stringify({ tabs, active, layoutCount })); }
+function persist() { localStorage.setItem(STORAGE, JSON.stringify({ tabs, active, layoutCount, layoutMode, economyMode, cleanMode })); }
 function current() { return tabs.find(t => t.id === active); }
 function output(message, error = false) {
   const line = document.createElement('div');
@@ -48,7 +52,7 @@ function output(message, error = false) {
   $('output').appendChild(line); $('output').scrollTop = $('output').scrollHeight;
 }
 function setAddressValue(value) { if (active) $('address').value = value || ''; }
-function makeView(tab) {
+function makePane(tab) {
   const pane = document.createElement('section');
   pane.className = 'gamepane';
   const header = document.createElement('div');
@@ -58,6 +62,29 @@ function makeView(tab) {
   title.title = 'Ativar esta aba para controles e console';
   title.textContent = tab.name;
   title.onclick = () => { active = tab.id; render(); };
+  const body = document.createElement('div');
+  body.className = 'panecontent';
+  header.appendChild(title); pane.append(header, body); $('browserarea').appendChild(pane);
+  panes.set(tab.id, pane); paneBodies.set(tab.id, body);
+  return pane;
+}
+function showPaneMessage(tab, heading, message, buttonLabel = '', action = null) {
+  const body = paneBodies.get(tab.id);
+  if (!body || views.has(tab.id)) return;
+  body.replaceChildren();
+  const card = document.createElement('div'); card.className = 'pane-message';
+  const title = document.createElement('strong'); title.textContent = heading;
+  const description = document.createElement('span'); description.textContent = message;
+  card.append(title, description);
+  if (buttonLabel && action) {
+    const button = document.createElement('button'); button.className = 'primary'; button.textContent = buttonLabel; button.onclick = action; card.append(button);
+  }
+  body.appendChild(card);
+}
+function makeView(tab) {
+  const pane = panes.get(tab.id) || makePane(tab);
+  const body = paneBodies.get(tab.id);
+  const title = pane.querySelector('.panetitle');
   const view = document.createElement('webview');
   view.className = 'gameview'; view.setAttribute('partition', tab.partition || ('persist:idledeck-' + tab.id));
   view.setAttribute('allowpopups', '');
@@ -69,8 +96,8 @@ function makeView(tab) {
   view.addEventListener('did-navigate-in-page', e => { tab.url = e.url; persist(); if (active === tab.id) setAddressValue(e.url); });
   view.addEventListener('console-message', e => { if (active === tab.id) output('[página] ' + e.message, e.level >= 2); });
   view.addEventListener('did-fail-load', e => { if (active === tab.id && e.errorCode !== -3) output('Falha ao carregar: ' + e.errorDescription, true); });
-  header.appendChild(title); pane.append(header, view); $('browserarea').appendChild(pane);
-  views.set(tab.id, view); panes.set(tab.id, pane); return view;
+  body.replaceChildren(view);
+  views.set(tab.id, view); return view;
 }
 function drawTabs() {
   const host = $('tabs'); host.replaceChildren();
@@ -85,29 +112,46 @@ function drawTabs() {
 }
 function render() {
   const known = new Set(tabs.map(t => t.id));
-  for (const [id, view] of views) if (!known.has(id)) { panes.get(id)?.remove(); views.delete(id); panes.delete(id); }
-  for (const tab of tabs) if (tab.url && !views.has(tab.id)) makeView(tab);
-  const openTabs = tabs.filter(tab => tab.url);
-  const activeIndex = openTabs.findIndex(tab => tab.id === active);
-  const ordered = activeIndex < 0
-    ? (layoutCount === 1 ? [] : openTabs)
-    : openTabs.slice(activeIndex).concat(openTabs.slice(0, activeIndex));
+  for (const [id] of panes) if (!known.has(id)) {
+    views.get(id)?.remove(); panes.get(id)?.remove();
+    views.delete(id); panes.delete(id); paneBodies.delete(id);
+  }
+  const activeIndex = tabs.findIndex(tab => tab.id === active);
+  const ordered = activeIndex < 0 ? tabs : tabs.slice(activeIndex).concat(tabs.slice(0, activeIndex));
   const visible = ordered.slice(0, layoutCount);
   const visibleIds = new Set(visible.map(tab => tab.id));
+  for (const tab of tabs) {
+    if (!panes.has(tab.id)) makePane(tab);
+    if (!tab.url) {
+      const oldView = views.get(tab.id);
+      if (oldView) { oldView.remove(); views.delete(tab.id); }
+      showPaneMessage(tab, 'Nova aba', 'Abra um jogo por este endereço.', 'Usar esta aba', () => { active = tab.id; render(); $('address').focus(); });
+    } else if (economyMode && !visibleIds.has(tab.id)) {
+      const oldView = views.get(tab.id);
+      if (oldView) { oldView.remove(); views.delete(tab.id); }
+      showPaneMessage(tab, 'Modo econômico', 'Esta aba será recarregada quando entrar na grade. O jogo pode pausar enquanto isso.');
+    } else if (!views.has(tab.id)) {
+      makeView(tab);
+    }
+  }
   for (const [id, pane] of panes) {
     pane.classList.toggle('visible', visibleIds.has(id));
     pane.classList.toggle('active', id === active);
   }
-  const columns = visible.length > 1 ? 2 : 1;
+  const columns = layoutMode === 'row' ? Math.max(1, visible.length) : visible.length <= 2 ? Math.max(1, visible.length) : visible.length <= 4 ? 2 : 3;
   $('browserarea').style.setProperty('--grid-columns', String(columns));
   $('browserarea').style.setProperty('--grid-rows', String(Math.max(1, Math.ceil(visible.length / columns))));
-  $('welcome').classList.toggle('hide', visible.length > 0);
   drawTabs();
   const tab = current();
   $('address').value = tab?.url || ''; $('script').value = tab?.code || '';
   $('context').textContent = tab?.url || 'Aguardando jogo';
   $('back').disabled = !views.has(active); $('forward').disabled = !views.has(active);
-  $('layout').value = String(layoutCount);
+  $('layoutCount').value = String(layoutCount); $('layoutMode').value = layoutMode;
+  $('economyMode').classList.toggle('selected', economyMode);
+  $('economyMode').setAttribute('aria-pressed', String(economyMode));
+  $('cleanToggle').textContent = cleanMode ? '▣ Sair tela limpa' : '▣ Tela limpa';
+  document.body.classList.toggle('clean-mode', cleanMode);
+  $('exitClean').classList.toggle('hide', !cleanMode);
   $('zoomLabel').textContent = Math.round((tab?.zoom || 1) * 100) + '%';
   $('zoomOut').disabled = !views.has(active); $('zoomIn').disabled = !views.has(active); $('zoomReset').disabled = !views.has(active);
   persist();
@@ -132,7 +176,16 @@ function navigate() {
   render();
 }
 $('newtab').onclick = newTab; $('go').onclick = navigate;
-$('layout').addEventListener('change', () => { layoutCount = Math.max(1, Math.min(4, Number($('layout').value) || 1)); render(); });
+$('layoutCount').addEventListener('change', () => { layoutCount = Math.max(1, Math.min(6, Number($('layoutCount').value) || 1)); render(); });
+$('layoutMode').addEventListener('change', () => { layoutMode = $('layoutMode').value === 'row' ? 'row' : 'grid'; render(); });
+$('economyMode').onclick = () => {
+  economyMode = !economyMode;
+  if (economyMode) output('Modo econômico: abas fora da grade são descarregadas e recarregadas quando selecionadas. O progresso local do jogo pode pausar.');
+  else output('Modo econômico desligado: todas as abas abertas permanecem carregadas.');
+  render();
+};
+$('cleanToggle').onclick = () => { cleanMode = !cleanMode; render(); };
+$('exitClean').onclick = () => { cleanMode = false; render(); };
 function changeZoom(delta) {
   const tab = current(), view = views.get(active);
   if (!tab || !view) return;

@@ -62,7 +62,7 @@ function sendPerformanceMetrics() {
 app.whenReady().then(() => {
   createWindow();
   sendPerformanceMetrics();
-  metricsTimer = setInterval(sendPerformanceMetrics, 2000);
+  metricsTimer = setInterval(sendPerformanceMetrics, 5000);
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 app.on('before-quit', () => clearInterval(metricsTimer));
