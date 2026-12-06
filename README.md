@@ -4,7 +4,11 @@ App desktop com navegador Chromium integrado, abas e console JavaScript independ
 
 ## Instalador
 
-Abra `release/IdleDeck-Setup-1.1.1.exe`.
+Baixe a versão mais recente em [GitHub Releases](https://github.com/gabrielacioly93-oss/IdleDeck/releases/latest).
+
+## Console de código
+
+O console executa JavaScript no contexto da página selecionada e aceita funções assíncronas (`async () => { ... }`) e IIFEs (`(async () => { ... })();`). Também normaliza o fechamento `})();` quando o código começa diretamente com `async () => {`, formato comum ao copiar scripts.
 
 ## Contas e login Google
 
