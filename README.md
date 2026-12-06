@@ -6,7 +6,7 @@ App desktop com navegador Chromium integrado, abas e console JavaScript independ
 
 Escolha de 1 a 6 abas e organize em grade (2×2 ou 3×2) ou em uma linha. A aba ativa aparece junto das próximas. O modo tela limpa oculta as barras do IdleDeck. O modo Economia descarrega páginas fora da grade para reduzir o uso de recursos; jogos que dependem de temporizadores locais podem pausar enquanto estiverem descarregados. Os controles de zoom alteram a escala da página do jogo. O indicador superior soma a memória dos processos do IdleDeck e mostra a CPU normalizada pelo número de núcleos do computador.
 
-Cada painel tem controles para tela cheia e **Interface e indicadores**. Use o seletor visual para ocultar elementos do jogo nessa conta. O indicador de pokébolas soma os números dos elementos `.cap-chip` por padrão; é possível escolher outro seletor. Para XP/hunt, selecione o elemento que mostra o XP. O relógio começa no primeiro ganho de XP detectado e pode ser zerado nas configurações do painel.
+Cada painel tem modo de foco em janela compacta, alertas de captura e **Interface e indicadores**. Marque Chat, XP ou Perfil para ocultar essas áreas; há também seleção manual para outros elementos. Pokébolas e XP são lidos automaticamente com seletores alternativos por jogo, e podem ser ajustados por conta. O relógio de hunt começa no primeiro ganho de XP e pode ser zerado nas configurações do painel. As sessões ficam em perfis persistentes separados e as abas salvas reabrem com o app; a reconexão automática depende de o jogo manter a sessão válida.
 
 ## Instalador
 

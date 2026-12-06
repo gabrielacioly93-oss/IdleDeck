@@ -1,9 +1,10 @@
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, Notification } = require('electron');
 const path = require('node:path');
 const os = require('node:os');
 const { autoUpdater } = require('electron-updater');
 let mainWindow;
 let metricsTimer;
+let focusRestore = null;
 
 autoUpdater.autoDownload = true;
 autoUpdater.autoInstallOnAppQuit = true;
@@ -37,9 +38,29 @@ ipcMain.handle('open:external', async (_event, url) => {
   try { const parsed = new URL(url); if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('URL não permitida'); await shell.openExternal(parsed.href); return { ok: true }; }
   catch (error) { return { ok: false, message: error.message }; }
 });
-ipcMain.handle('window:fullscreen', (event, enabled) => {
+ipcMain.handle('window:focus-mode', (event, enabled) => {
   const window = BrowserWindow.fromWebContents(event.sender);
-  if (window && !window.isDestroyed()) window.setFullScreen(Boolean(enabled));
+  if (!window || window.isDestroyed()) return { ok: false };
+  if (enabled) {
+    if (!focusRestore) focusRestore = { bounds: window.getBounds(), maximized: window.isMaximized(), fullscreen: window.isFullScreen() };
+    if (window.isFullScreen()) window.setFullScreen(false);
+    window.setMinimumSize(700, 500);
+    window.setSize(840, 660);
+    window.center();
+  } else if (focusRestore) {
+    const previous = focusRestore; focusRestore = null;
+    window.setMinimumSize(920, 650);
+    window.unmaximize(); window.setFullScreen(false); window.setBounds(previous.bounds);
+    if (previous.maximized) window.maximize();
+    if (previous.fullscreen) window.setFullScreen(true);
+  }
+  return { ok: true };
+});
+ipcMain.handle('notification:show', (event, notice) => {
+  if (!Notification.isSupported()) return { ok: false };
+  const title = String(notice?.title || 'IdleDeck').slice(0, 100);
+  const body = String(notice?.body || '').slice(0, 240);
+  new Notification({ title, body }).show();
   return { ok: true };
 });
 

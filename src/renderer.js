@@ -29,7 +29,7 @@ const EXAMPLE = `async () => {
   setInterval(tick, 100);
 }`;
 const saved = JSON.parse(localStorage.getItem(STORAGE) || 'null');
-let tabs = saved?.tabs || [{ id: crypto.randomUUID(), name: 'Poké Idle Online', url: 'https://pokeidle.online/game/?entry=home', code: EXAMPLE }];
+let tabs = saved?.tabs || [{ id: crypto.randomUUID(), name: 'Poke Idle World', url: 'https://poke.idleworld.online/play', code: EXAMPLE }];
 tabs.forEach((tab, index) => {
   if (!tab.partition) tab.partition = index === 0 ? 'persist:idledeck' : 'persist:idledeck-' + tab.id;
   if (!Number.isFinite(Number(tab.zoom))) tab.zoom = 1;
@@ -47,10 +47,13 @@ const $ = id => document.getElementById(id);
 function persist() { localStorage.setItem(STORAGE, JSON.stringify({ tabs, active, layoutCount, layoutMode, economyMode, cleanMode })); }
 function current() { return tabs.find(t => t.id === active); }
 function getGameSettings(tab) {
-  if (!tab.settings || typeof tab.settings !== 'object') tab.settings = { hiddenSelectors: [], ballSelector: '.cap-chip', xpSelector: '' };
+  if (!tab.settings || typeof tab.settings !== 'object') tab.settings = { hiddenSelectors: [], hiddenSections: {}, ballSelector: 'auto', xpSelector: 'auto', captureAlerts: false };
   if (!Array.isArray(tab.settings.hiddenSelectors)) tab.settings.hiddenSelectors = [];
-  if (typeof tab.settings.ballSelector !== 'string') tab.settings.ballSelector = '.cap-chip';
-  if (typeof tab.settings.xpSelector !== 'string') tab.settings.xpSelector = '';
+  if (!tab.settings.hiddenSections || typeof tab.settings.hiddenSections !== 'object') tab.settings.hiddenSections = {};
+  for (const key of ['chat', 'xp', 'profile']) tab.settings.hiddenSections[key] = tab.settings.hiddenSections[key] === true;
+  if (typeof tab.settings.ballSelector !== 'string') tab.settings.ballSelector = 'auto';
+  if (typeof tab.settings.xpSelector !== 'string' || !tab.settings.xpSelector) tab.settings.xpSelector = 'auto';
+  if (typeof tab.settings.captureAlerts !== 'boolean') tab.settings.captureAlerts = false;
   return tab.settings;
 }
 function showPaneStats(tab) {
@@ -67,7 +70,13 @@ function showPaneStats(tab) {
 }
 function applyHiddenSelectors(tab) {
   const view = views.get(tab.id); if (!view) return;
-  const selectors = getGameSettings(tab).hiddenSelectors;
+  const settings = getGameSettings(tab);
+  const presets = {
+    chat: ['#chat', '.chat-box', '[data-pgchat]', '[id*="chat" i]', '[class*="chat" i]', '[aria-label*="chat" i]'],
+    xp: ['[id*="xp" i]', '[class*="xp" i]', '[id*="experience" i]', '[class*="experience" i]', '[aria-label*="experience" i]'],
+    profile: ['[id*="profile" i]', '[class*="profile" i]', '[id*="account" i]', '[class*="account" i]', '[class*="trainer" i]']
+  };
+  const selectors = [...settings.hiddenSelectors, ...Object.keys(presets).filter(key => settings.hiddenSections[key]).flatMap(key => presets[key])];
   const code = `(()=>{let s=document.getElementById('idledeck-hidden-style');if(!s){s=document.createElement('style');s.id='idledeck-hidden-style';(document.head||document.documentElement).appendChild(s)}s.textContent=${JSON.stringify(selectors.map(x => `${x}{display:none!important}`).join('\n'))}})()`;
   view.executeJavaScript(code).catch(error => output('Não foi possível aplicar os elementos ocultos: ' + error.message, true));
 }
@@ -87,8 +96,11 @@ function openGameSettings(tab = current()) {
   if (!tab) return;
   active = tab.id; render();
   const settings = getGameSettings(tab);
-  $('ballSelector').value = settings.ballSelector;
-  $('xpSelector').value = settings.xpSelector;
+  $('hideChat').checked = settings.hiddenSections.chat;
+  $('hideXp').checked = settings.hiddenSections.xp;
+  $('hideProfile').checked = settings.hiddenSections.profile;
+  $('ballSelector').value = settings.ballSelector || 'auto';
+  $('xpSelector').value = settings.xpSelector || 'auto';
   drawHiddenSelectors(); $('gameSettings').showModal();
 }
 const PICK_PREFIX = 'IDLEDECK_PICK:';
@@ -133,7 +145,18 @@ const statsInProgress = new Set();
 async function updateTabStats(tab) {
   const view = views.get(tab.id); if (!view || statsInProgress.has(tab.id)) return;
   const settings = getGameSettings(tab);
-  const query = `(()=>{const countOf=e=>{for(const k of ['data-count','data-amount','data-quantity','data-total','aria-valuenow']){const n=Number(e.getAttribute(k));if(Number.isFinite(n)&&e.getAttribute(k))return n}const m=(e.innerText||e.textContent||'').match(/\\d[\\d.,]*/);if(!m)return null;let s=m[0];if(s.includes('.')&&s.includes(','))s=s.lastIndexOf('.')>s.lastIndexOf(',')?s.replace(/,/g,''):s.replace(/\\./g,'').replace(',','.');else if(s.includes(',')&&/,\\d{3}$/.test(s))s=s.replace(',','');else if(s.includes('.')&&/\\.\\d{3}$/.test(s))s=s.replace('.','');else s=s.replace(',','.');const n=Number.parseFloat(s);return Number.isFinite(n)?n:null};let balls=null;try{const nodes=[...document.querySelectorAll(${JSON.stringify(settings.ballSelector)})];if(nodes.length)balls=nodes.reduce((sum,e)=>sum+(countOf(e)||0),0)}catch{}let xp=null;try{if(${JSON.stringify(settings.xpSelector)}){const e=document.querySelector(${JSON.stringify(settings.xpSelector)});if(e)xp=countOf(e)}}catch{}return{balls,xp}})()`;
+  const query = `(()=>{
+    const parse=n=>{let s=String(n||'').trim().replace(/[^\\d.,kKmMbB]/g,'');const suffix=/[kKmMbB]$/.test(s)?s.slice(-1).toLowerCase():'';if(suffix)s=s.slice(0,-1);if(s.includes('.')&&s.includes(','))s=s.lastIndexOf('.')>s.lastIndexOf(',')?s.replace(/,/g,''):s.replace(/\\./g,'').replace(',','.');else if(s.includes(',')&&/,\\d{3}$/.test(s))s=s.replace(',','');else if(s.includes('.')&&/\\.\\d{3}$/.test(s))s=s.replace('.','');else s=s.replace(',','.');const v=Number.parseFloat(s);return Number.isFinite(v)?v*({k:1e3,m:1e6,b:1e9}[suffix]||1):null};
+    const text=e=>{const visible=String(e.innerText||e.textContent||'').trim();const labels=[e.getAttribute('title'),e.getAttribute('aria-label'),e.getAttribute('alt')].filter(Boolean).filter(v=>!visible.toLowerCase().includes(v.toLowerCase()));return[visible,...labels].filter(Boolean).join(' ').trim()};
+    const amount=e=>{for(const k of ['data-count','data-amount','data-quantity','data-total','aria-valuenow']){const raw=e.getAttribute(k);if(raw&&Number.isFinite(Number(raw)))return Number(raw)}return parse(text(e).match(/\\d[\\d.,]*[kKmMbB]?/)?.[0])};
+    const ballRe=/pok[eé]\\s*balls?|pok[eé]bolas?|ultra\\s*balls?|great\\s*balls?|master\\s*balls?|safari\\s*balls?|heavy\\s*balls?|quick\\s*balls?|luxury\\s*balls?|net\\s*balls?|dusk\\s*balls?|timer\\s*balls?|premier\\s*balls?/i;
+    let balls=null;try{const selector=${JSON.stringify(settings.ballSelector)};const nodes=selector&&selector!=='auto'?[...document.querySelectorAll(selector)]:[...document.querySelectorAll('.cap-chip')];if(nodes.length)balls=nodes.reduce((sum,e)=>sum+(amount(e)||0),0)}catch{}
+    let autoBalls=0;const found=new Set();for(const el of document.querySelectorAll('[title],[aria-label],[alt],[data-item],button,[role="button"]')){if(!ballRe.test(text(el)))continue;let node=el;for(let i=0;i<4&&node;i++,node=node.parentElement){const raw=text(node);const nums=[...raw.matchAll(/\\d[\\d.,]*[kKmMbB]?/g)];if(nums.length&&raw.length<220){if(!found.has(node)){found.add(node);autoBalls+=nums.reduce((sum,m)=>sum+(parse(m[0])||0),0)}break}}}if(autoBalls>0)balls=Math.max(balls||0,autoBalls);if(balls===null&&autoBalls===0)balls=null;
+    let xp=null;try{const selector=${JSON.stringify(settings.xpSelector)};if(selector&&selector!=='auto'){const e=document.querySelector(selector);if(e)xp=amount(e)}}catch{}
+    if(xp===null){try{const candidates=[...document.querySelectorAll('[class*="xp" i],[id*="xp" i],[class*="experience" i],[id*="experience" i],[aria-label*="experience" i],[title*="experience" i]')].map(e=>({e,t:text(e)})).filter(x=>/(\\bxp\\b|\\bexp\\b|experience)/i.test(x.t)&&/\\d/.test(x.t)&&x.t.length<100).sort((a,b)=>a.t.length-b.t.length);if(candidates.length)xp=amount(candidates[0].e)}catch{}}
+    if(xp===null){const m=(document.body.innerText||'').match(/(?:XP|EXP|experience)[^\\d]{0,16}(\\d[\\d.,]*[kKmMbB]?)/i);if(m)xp=parse(m[1])}
+    return{balls,xp}
+  })()`;
   statsInProgress.add(tab.id);
   try {
     const result = await view.executeJavaScript(query);
@@ -151,6 +174,28 @@ async function updateTabStats(tab) {
     showPaneStats(tab);
   } catch { /* página carregando ou seletor inválido */ }
   finally { statsInProgress.delete(tab.id); }
+}
+const ALERT_PREFIX = 'IDLEDECK_CAPTURE_ALERT:';
+function updateCaptureMonitor(tab) {
+  const view = views.get(tab.id); if (!view) return;
+  const enabled = getGameSettings(tab).captureAlerts;
+  const code = `(()=>{window.__idleDeckCaptureObserver?.disconnect();window.__idleDeckCaptureObserver=null;if(!${JSON.stringify(enabled)})return;const seen=window.__idleDeckCaptureSeen||(window.__idleDeckCaptureSeen=new Set());const scan=()=>{const rows=new Set(document.querySelectorAll('.cap-row,[data-capture-row],[class*="capture-row" i],[class*="catch-row" i],[data-testid*="capture" i]'));for(const node of document.querySelectorAll('[role="alert"],[aria-live],[class*="toast" i],[class*="notification" i]')){const t=(node.innerText||node.textContent||'').trim();if(/captur|caught|captured|shiny/i.test(t))rows.add(node)}for(const row of rows){const text=(row.innerText||row.textContent||'').trim();const name=(row.querySelector('.cap-name')?.textContent||'').trim()||text.split('\\n')[0].slice(0,80)||'Pokémon';const shiny=!!row.querySelector('.cap-name .cap-tier,.cap-tier,[data-tier*="shiny" i]')||/\\bshiny\\b|✨/i.test(text);const ivMatch=text.match(/\\b(?:total\\s*)?IV\\b[^\\d]{0,16}(\\d{3})\\b/i)||text.match(/\\bIV\\s*(\\d{3})\\b/i);const iv=ivMatch?Number(ivMatch[1]):null;const kind=shiny?'shiny':iv!==null&&iv>170?'iv':'';if(!kind)continue;const key=[name,kind,iv||''].join('|');if(seen.has(key))continue;seen.add(key);if(seen.size>300)seen.clear();console.log(${JSON.stringify(ALERT_PREFIX)}+JSON.stringify({kind,name,iv}))}};let queued=false;const observer=new MutationObserver(()=>{if(queued)return;queued=true;setTimeout(()=>{queued=false;scan()},300)});window.__idleDeckCaptureObserver=observer;observer.observe(document.body||document.documentElement,{childList:true,subtree:true,characterData:true});scan()})()`;
+  view.executeJavaScript(code).catch(error => output('Não foi possível iniciar o reconhecimento de capturas: ' + error.message, true));
+}
+function handleGameAlert(tab, message) {
+  if (!message.startsWith(ALERT_PREFIX)) return false;
+  let data; try { data = JSON.parse(message.slice(ALERT_PREFIX.length)); } catch { return true; }
+  const shiny = data.kind === 'shiny';
+  const title = shiny ? '✨ Pokémon shiny detectado' : 'Pokémon com IV alto detectado';
+  const details = `${data.name || 'Pokémon'}${Number.isFinite(data.iv) ? ' · IV ' + data.iv : ''} · ${tab.name}`;
+  output(title + ': ' + details);
+  window.idledeck.notify({ title, body: details }).catch(() => {});
+  return true;
+}
+function toggleCaptureAlerts(tab) {
+  const settings = getGameSettings(tab); settings.captureAlerts = !settings.captureAlerts;
+  persist(); updateCaptureMonitor(tab); render();
+  output(settings.captureAlerts ? 'Reconhecimento de shiny e IV acima de 170 ativado para ' + tab.name + '.' : 'Alertas de captura desativados para ' + tab.name + '.');
 }
 function output(message, error = false) {
   const line = document.createElement('div');
@@ -171,12 +216,14 @@ function makePane(tab) {
   title.onclick = () => { active = tab.id; render(); };
   const settingsButton = document.createElement('button'); settingsButton.className = 'pane-action'; settingsButton.type = 'button'; settingsButton.textContent = '⚙'; settingsButton.title = 'Configurar interface e indicadores';
   settingsButton.onclick = () => openGameSettings(tab);
-  const fullButton = document.createElement('button'); fullButton.className = 'pane-action fullscreen-btn'; fullButton.type = 'button'; fullButton.textContent = '⛶'; fullButton.title = 'Abrir esta aba em tela cheia';
+  const fullButton = document.createElement('button'); fullButton.className = 'pane-action fullscreen-btn'; fullButton.type = 'button'; fullButton.textContent = '⛶'; fullButton.title = 'Abrir este jogo em janela compacta (~800×600)';
   fullButton.onclick = () => fullscreenTabId === tab.id ? exitFullscreen() : enterFullscreen(tab.id);
+  const alertsButton = document.createElement('button'); alertsButton.className = 'pane-action alerts-btn'; alertsButton.type = 'button'; alertsButton.textContent = '🔔'; alertsButton.title = 'Ativar reconhecimento de shiny e IV alto';
+  alertsButton.onclick = () => toggleCaptureAlerts(tab);
   const stats = document.createElement('div'); stats.className = 'pane-stats';
   const body = document.createElement('div');
   body.className = 'panecontent';
-  header.append(title, settingsButton, fullButton, stats); pane.append(header, body); $('browserarea').appendChild(pane);
+  header.append(title, settingsButton, fullButton, alertsButton, stats); pane.append(header, body); $('browserarea').appendChild(pane);
   panes.set(tab.id, pane); paneBodies.set(tab.id, body);
   showPaneStats(tab);
   return pane;
@@ -203,14 +250,14 @@ function makeView(tab) {
   view.setAttribute('allowpopups', '');
   view.addEventListener('dom-ready', () => {
     try { view.setZoomFactor(tab.zoom || 1); } catch (error) { output('Não foi possível aplicar o zoom: ' + error.message, true); }
-    applyHiddenSelectors(tab); updateTabStats(tab);
+    applyHiddenSelectors(tab); updateTabStats(tab); updateCaptureMonitor(tab);
   });
   view.addEventListener('focus', () => { if (active !== tab.id) { active = tab.id; render(); } });
   view.src = tab.url;
   view.addEventListener('page-title-updated', e => { tab.name = e.title || tab.name; title.textContent = tab.name; persist(); drawTabs(); });
   view.addEventListener('did-navigate', e => { tab.url = e.url; persist(); if (active === tab.id) setAddressValue(e.url); if (/accounts[.]google[.]com/i.test(e.url)) output('O Google bloqueia o login dentro de navegador integrado. Use Navegador comum e continue o login no Chrome/Edge.', true); });
   view.addEventListener('did-navigate-in-page', e => { tab.url = e.url; persist(); if (active === tab.id) setAddressValue(e.url); });
-  view.addEventListener('console-message', e => { if (handlePickedElement(e.message)) return; if (active === tab.id) output('[página] ' + e.message, e.level >= 2); });
+  view.addEventListener('console-message', e => { if (handlePickedElement(e.message) || handleGameAlert(tab, e.message)) return; if (active === tab.id) output('[página] ' + e.message, e.level >= 2); });
   view.addEventListener('did-fail-load', e => { if (active === tab.id && e.errorCode !== -3) output('Falha ao carregar: ' + e.errorDescription, true); });
   body.replaceChildren(view);
   views.set(tab.id, view); return view;
@@ -251,12 +298,19 @@ function render() {
     }
   }
   for (const [id, pane] of panes) {
-    const isFullscreenPane = id === fullscreenTabId;
-    pane.classList.toggle('visible', fullscreenTabId ? isFullscreenPane : visibleIds.has(id));
-    pane.classList.toggle('fullscreen-pane', isFullscreenPane);
+    const isFocusPane = id === fullscreenTabId;
+    pane.classList.toggle('visible', fullscreenTabId ? isFocusPane : visibleIds.has(id));
+    pane.classList.toggle('focus-pane', isFocusPane);
     pane.classList.toggle('active', id === active);
     const fullButton = pane.querySelector('.fullscreen-btn');
-    if (fullButton) { fullButton.textContent = isFullscreenPane ? '↙' : '⛶'; fullButton.title = isFullscreenPane ? 'Sair da tela cheia (Esc)' : 'Abrir esta aba em tela cheia'; }
+    if (fullButton) { fullButton.textContent = isFocusPane ? '↙' : '⛶'; fullButton.title = isFocusPane ? 'Sair do modo foco e restaurar o tamanho anterior' : 'Abrir este jogo em janela compacta (~800×600)'; }
+    const alertsButton = pane.querySelector('.alerts-btn');
+    const tabForPane = tabs.find(item => item.id === id);
+    if (alertsButton && tabForPane) {
+      const enabled = getGameSettings(tabForPane).captureAlerts;
+      alertsButton.classList.toggle('selected', enabled); alertsButton.setAttribute('aria-pressed', String(enabled));
+      alertsButton.title = enabled ? 'Desativar reconhecimento de capturas' : 'Ativar reconhecimento de shiny e IV alto';
+    }
   }
   const columns = layoutMode === 'row' ? Math.max(1, visible.length) : visible.length <= 2 ? Math.max(1, visible.length) : visible.length <= 4 ? 2 : 3;
   $('browserarea').style.setProperty('--grid-columns', String(columns));
@@ -271,23 +325,23 @@ function render() {
   $('economyMode').setAttribute('aria-pressed', String(economyMode));
   $('cleanToggle').textContent = cleanMode ? '▣ Sair tela limpa' : '▣ Tela limpa';
   document.body.classList.toggle('clean-mode', cleanMode);
-  document.body.classList.toggle('native-fullscreen', fullscreenTabId !== null);
+  document.body.classList.toggle('focus-mode', fullscreenTabId !== null);
   $('exitClean').classList.toggle('hide', !cleanMode);
   $('zoomLabel').textContent = Math.round((tab?.zoom || 1) * 100) + '%';
   $('zoomOut').disabled = !views.has(active); $('zoomIn').disabled = !views.has(active); $('zoomReset').disabled = !views.has(active);
   persist();
 }
 function enterFullscreen(id) {
-  if (!views.has(id)) { output('Abra um jogo nesta aba antes de colocá-lo em tela cheia.', true); return; }
-  fullscreenTabId = id; active = id; render(); window.idledeck.setFullscreen(true);
+  if (!views.has(id)) { output('Abra um jogo nesta aba antes de colocá-lo em modo foco.', true); return; }
+  fullscreenTabId = id; active = id; render(); window.idledeck.setFocusMode(true);
 }
 function exitFullscreen() {
   if (fullscreenTabId === null) return;
-  fullscreenTabId = null; render(); window.idledeck.setFullscreen(false);
+  fullscreenTabId = null; render(); window.idledeck.setFocusMode(false);
 }
 function newTab() { const id = crypto.randomUUID(); const tab = { id, name: 'Nova aba', url: '', code: '', partition: 'persist:idledeck-' + id }; tabs.push(tab); active = tab.id; render(); }
 function closeTab(id) {
-  if (fullscreenTabId === id) { fullscreenTabId = null; window.idledeck.setFullscreen(false); }
+  if (fullscreenTabId === id) { fullscreenTabId = null; window.idledeck.setFocusMode(false); }
   if (tabs.length === 1) { tabs = [{ id: crypto.randomUUID(), name: 'Nova aba', url: '', code: '' }]; active = tabs[0].id; }
   else { tabs = tabs.filter(t => t.id !== id); if (active === id) active = tabs[Math.max(0, tabs.length - 1)].id; }
   render();
@@ -329,8 +383,11 @@ $('resetHunt').onclick = () => {
 $('saveSettings').onclick = () => {
   const tab = current(); if (!tab) return;
   const settings = getGameSettings(tab);
-  settings.ballSelector = $('ballSelector').value.trim() || '.cap-chip';
-  settings.xpSelector = $('xpSelector').value.trim();
+  settings.hiddenSections.chat = $('hideChat').checked;
+  settings.hiddenSections.xp = $('hideXp').checked;
+  settings.hiddenSections.profile = $('hideProfile').checked;
+  settings.ballSelector = $('ballSelector').value.trim() || 'auto';
+  settings.xpSelector = $('xpSelector').value.trim() || 'auto';
   persist(); applyHiddenSelectors(tab); updateTabStats(tab); $('gameSettings').close();
   output('Configurações salvas para ' + tab.name + '.');
 };
