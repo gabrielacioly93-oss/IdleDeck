@@ -1,11 +1,74 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>IdleDeck</title><style>
-:root{--bg:#0c121a;--panel:#141e29;--line:#263747;--muted:#91a5b5;--text:#e8f1f7;--cyan:#63d9c5;--blue:#69aef5;--amber:#e8bd73}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.4 "Segoe UI",system-ui,sans-serif;overflow:hidden}button,input,textarea{font:inherit;color:inherit}button{background:#1b2b39;border:1px solid #345064;border-radius:7px;padding:7px 11px;cursor:pointer}button:hover{border-color:var(--cyan);color:var(--cyan)}.top{height:54px;background:#111a23;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 14px;gap:8px}.brand{font-weight:850;font-size:16px;letter-spacing:.08em;margin-right:10px}.brand b{color:var(--cyan)}.muted{color:var(--muted);font-size:12px}.spacer{flex:1}.primary{background:#17443e;border-color:#287a6c;color:#b5ffed}.tabs{height:39px;display:flex;align-items:stretch;gap:4px;padding:4px 10px 0;background:#101820;border-bottom:1px solid var(--line)}.tab{max-width:190px;min-width:110px;display:flex;align-items:center;gap:7px;padding:0 10px;border-radius:7px 7px 0 0;color:#adc0ce;cursor:pointer;background:#15212b}.tab.active{background:#1d2d3a;color:var(--text);border:1px solid #345064;border-bottom-color:#1d2d3a}.tabname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tabx{margin-left:auto;color:#8da4b5}.nav{height:48px;display:flex;align-items:center;gap:6px;padding:5px 10px;background:#16222c;border-bottom:1px solid var(--line)}.nav button{height:32px;padding:4px 10px}.address{flex:1;height:33px;border:1px solid #304657;border-radius:7px;background:#08111a;padding:0 12px;outline:none}.address:focus{border-color:var(--cyan)}.workspace{height:calc(100vh - 141px);display:flex;flex-direction:column}.browserarea{position:relative;flex:1;min-height:150px;background:#0b1118}.gameview{height:100%;width:100%;border:0;background:white;display:none}.gameview.active{display:flex}.welcome{height:100%;display:grid;place-items:center;text-align:center;background:radial-gradient(ellipse at 50% 40%,#254a70,#101f2d 60%,#0b1118)}.welcome h1{font:700 30px Georgia;color:#f1d18d;letter-spacing:.14em}.welcome p{max-width:500px;color:#c1d0dc}.welcome .icon{font-size:62px}.bottom{height:255px;min-height:130px;background:#111a23;border-top:1px solid #324858;display:flex;flex-direction:column}.bottom.closed{height:38px;min-height:38px}.consolehead{height:38px;display:flex;align-items:center;padding:0 10px;gap:8px;border-bottom:1px solid var(--line)}.consolehead strong{font-size:12px}.consolehead button{padding:4px 9px;font-size:12px}.code{flex:1;min-height:60px;display:flex;flex-direction:column;padding:8px 10px;gap:6px}.code textarea{flex:1;resize:none;background:#080f16;border:1px solid #263b4d;border-radius:6px;padding:9px;color:#c5f2e7;font:12px/1.45 Consolas,monospace;outline:none;tab-size:2}.codebar{display:flex;align-items:center;gap:8px}.codebar .muted{font-size:11px}.output{height:66px;overflow:auto;border-top:1px solid #263441;padding:5px 10px;color:#9cc3b5;font:11px/1.5 Consolas,monospace;white-space:pre-wrap}.output .error{color:#ff9088}.warn{color:var(--amber)}.hide{display:none!important}
-</style></head><body>
-<header class="top"><div class="brand">◈ IDLE<b>DECK</b></div><span class="muted">jogos e automações</span><span class="spacer"></span><button id="newtab" class="primary">＋ Nova aba</button><button id="toggleConsole">⌘ Console</button><button id="checkUpdates">⟳ Atualizações</button><button id="openExternal">↗ Navegador comum</button></header>
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IdleDeck</title>
+<style>
+:root{--bg:#0c121a;--panel:#141e29;--line:#263747;--muted:#91a5b5;--text:#e8f1f7;--cyan:#63d9c5;--blue:#69aef5;--amber:#e8bd73}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:14px/1.4 "Segoe UI",system-ui,sans-serif;overflow:hidden}
+button,input,textarea,select{font:inherit;color:inherit}
+button,select{background:#1b2b39;border:1px solid #345064;border-radius:7px;padding:7px 10px;cursor:pointer}
+button:hover,select:hover{border-color:var(--cyan);color:var(--cyan)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.top{height:54px;background:#111a23;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 10px;gap:6px;white-space:nowrap}
+.brand{font-weight:850;font-size:15px;letter-spacing:.08em;margin-right:4px}.brand b{color:var(--cyan)}
+.muted{color:var(--muted);font-size:12px}.spacer{flex:1;min-width:4px}
+.primary{background:#17443e;border-color:#287a6c;color:#b5ffed}
+.layout-control{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:11px}
+.layout-control select{padding:6px 7px;color:var(--text)}
+.metrics{font:11px Consolas,monospace;color:#b5ffed;background:#102823;border:1px solid #285146;border-radius:7px;padding:6px 8px;min-width:126px;text-align:center}
+.tabs{height:39px;display:flex;align-items:stretch;gap:4px;padding:4px 10px 0;background:#101820;border-bottom:1px solid var(--line);overflow-x:auto}
+.tab{max-width:190px;min-width:110px;display:flex;align-items:center;gap:7px;padding:0 10px;border-radius:7px 7px 0 0;color:#adc0ce;cursor:pointer;background:#15212b}
+.tab.active{background:#1d2d3a;color:var(--text);border:1px solid #345064;border-bottom-color:#1d2d3a}
+.tabname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tabx{margin-left:auto;color:#8da4b5}
+.nav{height:48px;display:flex;align-items:center;gap:6px;padding:5px 10px;background:#16222c;border-bottom:1px solid var(--line)}
+.nav button{height:32px;padding:4px 10px}.address{flex:1;min-width:60px;height:33px;border:1px solid #304657;border-radius:7px;background:#08111a;padding:0 12px;outline:none}.address:focus{border-color:var(--cyan)}
+.zoomtools{display:flex;align-items:center;gap:4px}.zoomtools button{min-width:32px;padding:4px 8px}.zoomlabel{min-width:44px;text-align:center;font:11px Consolas,monospace;color:var(--muted)}
+.workspace{height:calc(100vh - 141px);display:flex;flex-direction:column;min-height:0}
+.browserarea{position:relative;flex:1;min-height:150px;background:#0b1118;display:grid;grid-template-columns:repeat(var(--grid-columns,1),minmax(0,1fr));grid-template-rows:repeat(var(--grid-rows,1),minmax(0,1fr));gap:4px;padding:4px}
+.gamepane{display:none;min-width:0;min-height:0;overflow:hidden;flex-direction:column;background:#080f16;border:1px solid #304657;border-radius:5px}
+.gamepane.visible{display:flex}.gamepane.active{border-color:var(--cyan);box-shadow:inset 0 0 0 1px var(--cyan)}
+.panehead{height:25px;min-height:25px;display:flex;align-items:center;padding:0 7px;background:#14212b;border-bottom:1px solid #263747}
+.panetitle{border:0;background:transparent;padding:2px 4px;text-align:left;font-size:11px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.gameview{flex:1;min-height:0;width:100%;border:0;background:white;display:flex}
+.welcome{position:absolute;inset:4px;z-index:3;display:grid;place-items:center;text-align:center;background:radial-gradient(ellipse at 50% 40%,#254a70,#101f2d 60%,#0b1118);border-radius:5px}
+.welcome h1{font:700 30px Georgia;color:#f1d18d;letter-spacing:.14em}.welcome p{max-width:500px;color:#c1d0dc}.welcome .icon{font-size:62px}
+.bottom{height:255px;min-height:130px;background:#111a23;border-top:1px solid #324858;display:flex;flex-direction:column}
+.bottom.closed{height:38px;min-height:38px}.bottom.closed .code,.bottom.closed .output{display:none}
+.consolehead{height:38px;display:flex;align-items:center;padding:0 10px;gap:8px;border-bottom:1px solid var(--line)}
+.consolehead strong{font-size:12px}.consolehead button{padding:4px 9px;font-size:12px}
+.code{flex:1;min-height:60px;display:flex;flex-direction:column;padding:8px 10px;gap:6px}
+.code textarea{flex:1;resize:none;background:#080f16;border:1px solid #263b4d;border-radius:6px;padding:9px;color:#c5f2e7;font:12px/1.45 Consolas,monospace;outline:none;tab-size:2}
+.codebar{display:flex;align-items:center;gap:8px}.codebar .muted{font-size:11px}
+.output{height:66px;overflow:auto;border-top:1px solid #263441;padding:5px 10px;color:#9cc3b5;font:11px/1.5 Consolas,monospace;white-space:pre-wrap}.output .error{color:#ff9088}.hide{display:none!important}
+@media(max-width:1120px){.top{gap:4px;padding:0 6px}.top .muted{display:none}.top button{padding:6px 7px;font-size:12px}.metrics{min-width:108px;padding:5px 6px;font-size:10px}.layout-control select{max-width:112px}.brand{font-size:13px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">◈ IDLE<b>DECK</b></div>
+  <span class="muted">jogos e automações</span>
+  <span class="spacer"></span>
+  <button id="newtab" class="primary">＋ Nova aba</button>
+  <label class="layout-control" title="Abas lado a lado"><span>Visão</span><select id="layout"><option value="1">1 aba</option><option value="2">2 lado a lado</option><option value="3">3 abas</option><option value="4">4 em grade</option></select></label>
+  <span class="metrics" id="metrics" title="Consumo dos processos do IdleDeck">RAM — · CPU —</span>
+  <button id="toggleConsole">⌘ Console</button>
+  <button id="checkUpdates">⟳ Atualizações</button>
+  <button id="openExternal">↗ Navegador comum</button>
+</header>
 <div class="tabs" id="tabs"></div>
-<div class="nav"><button id="back" title="Voltar">←</button><button id="forward" title="Avançar">→</button><button id="reload" title="Recarregar">⟳</button><input id="address" class="address" placeholder="Digite a URL do jogo (ex.: https://...)"/><button id="go" class="primary">Ir</button></div>
-<main class="workspace"><section class="browserarea" id="browserarea"><div id="welcome" class="welcome"><div><div class="icon">🎮</div><h1>SEU ESPAÇO DE JOGOS</h1><p>Abra um jogo idle nesta aba. Cole seu código no console abaixo e execute na página ativa.</p><button class="primary" onclick="document.getElementById('address').focus()">Abrir um jogo</button></div></div></section>
-<section class="bottom" id="bottom"><div class="consolehead"><strong>⌘ CONSOLE DA ABA</strong><span class="muted" id="context">Aguardando jogo</span><span class="spacer"></span><button id="clear">Limpar saída</button><button id="collapse">Ocultar</button></div><div class="code"><textarea id="script" spellcheck="false" placeholder="Cole JavaScript. Aceita async () => { ... } ou (async () => { ... })();"></textarea><div class="codebar"><span class="muted">Executa no contexto da página selecionada. Salvo por aba.</span><span class="spacer"></span><button id="save">Salvar código</button><button id="run" class="primary">▶ Executar</button></div></div><div class="output" id="output">Pronto. O código só roda quando você clicar em Executar.</div></section></main>
-<script src="renderer.js"></script></body></html>
-
-
+<div class="nav">
+  <button id="back" title="Voltar">←</button><button id="forward" title="Avançar">→</button><button id="reload" title="Recarregar">⟳</button>
+  <input id="address" class="address" placeholder="Digite a URL do jogo (ex.: https://...)"/><button id="go" class="primary">Ir</button>
+  <div class="zoomtools" title="Zoom da página do jogo"><button id="zoomOut" title="Diminuir zoom">−</button><span id="zoomLabel" class="zoomlabel">100%</span><button id="zoomIn" title="Aumentar zoom">＋</button><button id="zoomReset" title="Voltar a 100%">100%</button></div>
+</div>
+<main class="workspace">
+  <section class="browserarea" id="browserarea"><div id="welcome" class="welcome"><div><div class="icon">🎮</div><h1>SEU ESPAÇO DE JOGOS</h1><p>Abra um jogo idle. Escolha de 1 a 4 abas na Visão e ajuste o zoom pelo controle acima.</p><button class="primary" onclick="document.getElementById('address').focus()">Abrir um jogo</button></div></div></section>
+  <section class="bottom" id="bottom"><div class="consolehead"><strong>⌘ CONSOLE DA ABA</strong><span class="muted" id="context">Aguardando jogo</span><span class="spacer"></span><button id="clear">Limpar saída</button><button id="collapse">Ocultar</button></div><div class="code"><textarea id="script" spellcheck="false" placeholder="Cole JavaScript. Aceita async () => { ... } ou (async () => { ... })();"></textarea><div class="codebar"><span class="muted">Executa no contexto da página selecionada. Salvo por aba.</span><span class="spacer"></span><button id="save">Salvar código</button><button id="run" class="primary">▶ Executar</button></div></div><div class="output" id="output">Pronto. O código só roda quando você clicar em Executar.</div></section>
+</main>
+<script src="renderer.js"></script>
+</body>
+</html>

@@ -1,10 +1,12 @@
 const { app, BrowserWindow, ipcMain, shell } = require('electron');
 const path = require('node:path');
+const os = require('node:os');
 const { autoUpdater } = require('electron-updater');
 const packageInfo = require('../package.json');
 const publish = packageInfo.build?.publish;
 const updatesConfigured = publish?.provider === 'github' && publish.owner && publish.repo;
 let mainWindow;
+let metricsTimer;
 
 autoUpdater.autoDownload = true;
 autoUpdater.autoInstallOnAppQuit = true;
@@ -22,8 +24,13 @@ autoUpdater.on('error', error => sendUpdateStatus('error', { message: error?.mes
 
 ipcMain.handle('updates:check', async () => {
   if (!updatesConfigured) return { status: 'unconfigured' };
-  try { await autoUpdater.checkForUpdates(); return { status: 'checking' }; }
-  catch (error) { sendUpdateStatus('error', { message: error.message }); return { status: 'error', message: error.message }; }
+  try {
+    await autoUpdater.checkForUpdates();
+    return { status: 'checking' };
+  } catch (error) {
+    sendUpdateStatus('error', { message: error?.message || String(error) });
+    return { status: 'error', message: error?.message || String(error) };
+  }
 });
 ipcMain.handle('updates:install', () => { autoUpdater.quitAndInstall(); return { status: 'installing' }; });
 ipcMain.handle('open:external', async (_event, url) => {
@@ -42,8 +49,21 @@ function createWindow() {
   });
   mainWindow.loadFile(path.join(__dirname, 'index.html'));
 }
+function sendPerformanceMetrics() {
+  const processes = app.getAppMetrics();
+  const memoryKb = processes.reduce((total, metric) => total + (metric.memory?.workingSetSize || 0), 0);
+  const cpuPercent = processes.reduce((total, metric) => total + (metric.cpu?.percentCPUUsage || 0), 0) / Math.max(1, os.cpus().length);
+  const data = { memoryMb: Math.round(memoryKb / 1024), cpuPercent: Math.round(cpuPercent * 10) / 10 };
+  for (const window of BrowserWindow.getAllWindows()) {
+    if (!window.isDestroyed()) window.webContents.send('performance:metrics', data);
+  }
+}
+
 app.whenReady().then(() => {
   createWindow();
+  sendPerformanceMetrics();
+  metricsTimer = setInterval(sendPerformanceMetrics, 2000);
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
+app.on('before-quit', () => clearInterval(metricsTimer));
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

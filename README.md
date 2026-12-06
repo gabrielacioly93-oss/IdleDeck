@@ -2,6 +2,10 @@
 
 App desktop com navegador Chromium integrado, abas e console JavaScript independente por aba. Cada aba tem cookies próprios, para manter logins diferentes. O código fornecido vem na primeira aba e só executa quando você clicar em **Executar**.
 
+## Abas, zoom e desempenho
+
+Escolha uma visão com 1, 2, 3 ou 4 abas; ao ativar uma aba, ela aparece junto das próximas na grade. Os controles de zoom alteram a escala da página do jogo. O indicador superior soma a memória dos processos do IdleDeck e mostra a CPU normalizada pelo número de núcleos do computador.
+
 ## Instalador
 
 Baixe a versão mais recente em [GitHub Releases](https://github.com/gabrielacioly93-oss/IdleDeck/releases/latest).
@@ -16,7 +20,7 @@ Google bloqueia autenticação iniciada dentro de navegadores integrados. Para u
 
 ## Atualizações automáticas
 
-O app consulta os GitHub Releases de `gabrielacioly93-oss/IdleDeck`. Ao encontrar nova versão, baixa o instalador e oferece **Instalar atualização**.
+O app consulta os GitHub Releases de `gabrielacioly93-oss/IdleDeck`. O botão mostra a verificação, o download, erros ou a opção de instalar. Ao encontrar uma nova versão, baixa o pacote em segundo plano e reinicia o app para aplicar; não é preciso baixar e abrir o instalador manualmente.
 
 Para publicar uma versão: mantenha este projeto no repositório indicado, atualize `version` em `package.json`, crie uma tag `v<versão>` e envie a tag. O workflow `.github/workflows/release.yml` cria o instalador e publica os arquivos de atualização. O app só encontrará updates depois que o repositório e pelo menos um release existirem.
 

@@ -3,5 +3,6 @@ contextBridge.exposeInMainWorld('idledeck', {
   checkUpdates: () => ipcRenderer.invoke('updates:check'),
   installUpdate: () => ipcRenderer.invoke('updates:install'),
   openExternal: url => ipcRenderer.invoke('open:external', url),
-  onUpdateStatus: callback => ipcRenderer.on('updates:status', (_event, data) => callback(data))
+  onUpdateStatus: callback => ipcRenderer.on('updates:status', (_event, data) => callback(data)),
+  onPerformanceMetrics: callback => ipcRenderer.on('performance:metrics', (_event, data) => callback(data))
 });
